@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upload to Print — Smart Xerox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body class="upload-body">
+  <main class="customer-layout">
+    <!-- Customer Upload Card -->
+    <section class="upload-card">
+      <div class="brand center-brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+        </span>
+        <span id="shopTitleText">Smart <strong>Xerox &amp; Print</strong></span>
+      </div>
+      <div class="customer-admin-link">
+        <a class="btn btn-sm btn-ghost" href="admin.html">Admin Login</a>
+      </div>
+
+      <div id="uploadFormView">
+        <h1>Upload File to Print</h1>
+        <p class="subtitle">No phone number needed. Select file, B&amp;W / Color, and number of copies.</p>
+
+        <!-- File Picker -->
+        <div class="dropzone" id="customerDropzone" tabindex="0" role="button" aria-label="Select file to upload">
+          <input type="file" id="customerFileInput" accept=".pdf,image/*,.txt" hidden />
+          <div class="dropzone-icon">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <strong>Tap to choose PDF or Photo</strong>
+          <span>Supports PDF, JPG, PNG • Max 20 MB</span>
+        </div>
+
+        <div class="selected-file-box" id="selectedFileBox" hidden>
+          <div class="file-badge" id="selectedFileType">PDF</div>
+          <div class="selected-file-meta">
+            <strong id="selectedFileName">file.pdf</strong>
+            <span id="selectedFileSize">0 KB</span>
+          </div>
+          <button type="button" class="close-btn" id="clearSelectedBtn" aria-label="Remove file">&times;</button>
+        </div>
+
+        <!-- Print Options: B&W / Color + Copies -->
+        <div class="customer-options">
+          <div class="option-block">
+            <label class="option-label">Print Color</label>
+            <div class="choice-grid">
+              <button type="button" class="choice-btn active" data-color="bw">
+                <span class="swatch swatch-bw"></span>
+                <div>
+                  <strong>B&amp;W</strong>
+                  <small>Black &amp; White</small>
+                </div>
+              </button>
+              <button type="button" class="choice-btn" data-color="color">
+                <span class="swatch swatch-color"></span>
+                <div>
+                  <strong>Color</strong>
+                  <small>Full Color</small>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          <div class="option-block">
+            <label class="option-label" for="copiesInput">How Many Copies? (Eni Xerox)</label>
+            <div class="copies-stepper">
+              <button type="button" id="decCopiesBtn" aria-label="Decrease copies">−</button>
+              <input type="number" id="copiesInput" min="1" max="100" value="1" />
+              <button type="button" id="incCopiesBtn" aria-label="Increase copies">+</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="form-error" id="uploadErrorText"></p>
+
+        <button type="button" class="btn btn-primary btn-lg btn-block" id="sendToPrintBtn" disabled>
+          Send to Print
+        </button>
+      </div>
+
+      <div id="uploadSuccessView" class="success-view" hidden>
+        <div class="success-icon">✓</div>
+        <h2>Sent to Shop!</h2>
+        <p id="successSummaryText">Your file has been sent to the Xerox counter.</p>
+        <button type="button" class="btn btn-outline btn-block" id="sendAnotherBtn">
+          Upload Another File
+        </button>
+      </div>
+    </section>
+
+    <!-- QR Scanner Card on Customer Page -->
+    <section class="qr-panel customer-qr-card">
+      <h2>Scan QR to Open Upload Page</h2>
+      <p class="subtitle">Scan with phone camera or print this QR sticker for the shop.</p>
+
+      <div class="qr-box-wrap">
+        <div id="customerQrCode" class="qr-canvas" aria-label="Customer Upload QR Code"></div>
+      </div>
+
+      <div class="qr-url-row" style="margin-bottom:14px;">
+        <input type="text" id="customerQrUrlInput" class="form-input" readonly />
+        <button type="button" class="btn btn-sm btn-outline" id="copyCustomerQrBtn">Copy</button>
+      </div>
+
+      <button type="button" class="btn btn-outline btn-block" id="printCustomerQrBtn">
+        Print QR Sticker
+      </button>
+    </section>
+  </main>
+
+  <div id="printArea" aria-hidden="true"></div>
+
+  <script src="config.js"></script>
+  <script src="customer.js"></script>
+</body>
+</html>

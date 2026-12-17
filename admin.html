@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Print Receiver — Xerox Shop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="shop-body">
+  <!-- Admin Password Lock Screen -->
+  <div class="lock-screen" id="adminLockScreen">
+    <div class="lock-card">
+      <div class="brand center-brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </span>
+        <span>Admin <strong>Login</strong></span>
+      </div>
+      <h1>Shopkeeper Access Only</h1>
+      <p class="subtitle">Sign in with your admin account to view incoming customer files.</p>
+
+      <form id="adminLoginForm" class="lock-form">
+        <input type="email" id="adminEmailInput" class="form-input" placeholder="Admin email" autocomplete="username" required />
+        <input type="password" id="adminPasswordInput" class="form-input" placeholder="Admin password" autocomplete="current-password" required />
+        <p class="form-error" id="loginErrorText"></p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard (Hidden until unlocked) -->
+  <div id="adminApp" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+          </span>
+          <span id="adminShopTitle">Smart <strong>Xerox Admin</strong></span>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="live-badge" id="modeStatusBadge">
+            <span class="pulse-dot"></span>
+            <span id="modeStatusText">Cloud Live</span>
+          </div>
+          <a class="btn btn-sm btn-outline" href="customer.html">Customer Upload</a>
+          <button type="button" class="btn btn-sm btn-outline" id="soundToggleBtn" title="Toggle notification sound">
+            Sound: ON
+          </button>
+          <button type="button" class="btn btn-sm btn-primary" id="openCloudSetupBtn">
+            Cloud Setup
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost" id="lockAdminBtn">
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-single-main">
+      <!-- Received Print Files Queue -->
+      <section class="queue-panel">
+        <div class="stats-strip">
+          <div class="stat-pill">
+            <small>PENDING</small>
+            <strong id="statPending">0</strong>
+          </div>
+          <div class="stat-pill">
+            <small>PRINTED</small>
+            <strong id="statPrinted">0</strong>
+          </div>
+          <div class="stat-pill">
+            <small>TOTAL COPIES</small>
+            <strong id="statCopies">0</strong>
+          </div>
+        </div>
+
+        <div class="queue-head">
+          <div class="filter-tabs" id="queueFilterTabs">
+            <button type="button" class="tab-btn active" data-tab="all">All</button>
+            <button type="button" class="tab-btn" data-tab="pending">Pending</button>
+            <button type="button" class="tab-btn" data-tab="printed">Printed</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" id="clearQueueBtn">Clear List</button>
+        </div>
+
+        <div id="queueList" class="queue-list">
+          <div class="empty-queue">Waiting for customer uploads...</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Instant Pop-up Modal on File Arrival -->
+  <div class="popup-backdrop" id="printPopup" hidden>
+    <div class="popup-card" role="dialog" aria-modal="true" aria-labelledby="popupFileName">
+      <div class="popup-top">
+        <span class="new-pill">New Customer File</span>
+        <button type="button" class="close-btn" id="closePopupBtn" aria-label="Close popup">&times;</button>
+      </div>
+
+      <div class="popup-file-info">
+        <h2 id="popupFileName">document.pdf</h2>
+        <p id="popupFileMeta">PDF • 120 KB</p>
+      </div>
+
+      <div class="print-specs-bar">
+        <div class="spec-chip" id="popupColorBadge">
+          <small>COLOR MODE</small>
+          <strong id="popupColorText">B&amp;W</strong>
+        </div>
+        <div class="spec-chip copies-chip">
+          <small>COPIES (XEROX)</small>
+          <strong id="popupCopiesText">1 Copy</strong>
+        </div>
+      </div>
+
+      <div class="popup-preview" id="popupPreview"></div>
+
+      <div class="popup-actions">
+        <button type="button" class="btn btn-outline btn-lg" id="dismissPopupBtn">Later</button>
+        <button type="button" class="btn btn-primary btn-lg" id="instantPrintBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+          Print Now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cloud Setup Modal -->
+  <div class="popup-backdrop" id="cloudModal" hidden>
+    <div class="popup-card cloud-modal-card" role="dialog" aria-modal="true">
+      <div class="popup-top">
+        <span class="new-pill">Mobile Data Cloud Setup</span>
+        <button type="button" class="close-btn" id="closeCloudModalBtn" aria-label="Close">&times;</button>
+      </div>
+      <p class="subtitle" style="margin-bottom:14px;">
+        Create the admin user in Supabase Authentication, replace ADMIN-UUID-HERE below with that user's UID, then run this SQL. Set print-files to Private.
+      </p>
+
+      <div class="cloud-form">
+        <label for="cfgShopName">Shop Name</label>
+        <input type="text" id="cfgShopName" class="form-input" placeholder="Smart Xerox & Print" />
+
+        <label for="cfgShopId">Shop ID</label>
+        <input type="text" id="cfgShopId" class="form-input" placeholder="SHOP-01" />
+
+        <label for="cfgSupabaseUrl">Supabase Project URL</label>
+        <input type="text" id="cfgSupabaseUrl" class="form-input" />
+
+        <label for="cfgSupabaseKey">Supabase Publishable / Anon Key</label>
+        <input type="text" id="cfgSupabaseKey" class="form-input" />
+      </div>
+
+      <details class="sql-help" open>
+        <summary>Database Access Policies</summary>
+        <pre id="supabaseSqlSnippet">create table if not exists public.print_jobs (
+  id text primary key,
+  shop_id text not null,
+  file_name text not null,
+  file_type text,
+  file_size bigint,
+  color_mode text default 'bw',
+  copies int default 1,
+  file_url text not null,
+  storage_path text,
+  status text default 'pending',
+  created_at timestamptz default now()
+);
+alter table public.print_jobs enable row level security;
+
+drop policy if exists "public_rw" on public.print_jobs;
+drop policy if exists "customer_submit_job" on public.print_jobs;
+drop policy if exists "admin_all_jobs" on public.print_jobs;
+drop policy if exists "admin_read_jobs" on public.print_jobs;
+drop policy if exists "admin_update_jobs" on public.print_jobs;
+drop policy if exists "admin_delete_jobs" on public.print_jobs;
+
+create policy "customer_submit_job"
+on public.print_jobs for insert to anon
+with check (shop_id = 'SHOP-01');
+
+create policy "admin_all_jobs"
+on public.print_jobs for all to authenticated
+using (auth.uid() = 'ADMIN-UUID-HERE'::uuid)
+with check (auth.uid() = 'ADMIN-UUID-HERE'::uuid);
+
+grant insert on public.print_jobs to anon;
+grant select, update, delete on public.print_jobs to authenticated;
+
+drop policy if exists "print_files_anon_insert" on storage.objects;
+drop policy if exists "print_files_anon_select" on storage.objects;
+drop policy if exists "print_files_anon_delete" on storage.objects;
+drop policy if exists "customer_upload_file" on storage.objects;
+drop policy if exists "admin_read_files" on storage.objects;
+drop policy if exists "admin_delete_files" on storage.objects;
+
+create policy "customer_upload_file"
+on storage.objects for insert to anon
+with check (bucket_id = 'print-files');
+
+create policy "admin_read_files"
+on storage.objects for select to authenticated
+using (bucket_id = 'print-files' and auth.uid() = 'ADMIN-UUID-HERE'::uuid);
+
+create policy "admin_delete_files"
+on storage.objects for delete to authenticated
+using (bucket_id = 'print-files' and auth.uid() = 'ADMIN-UUID-HERE'::uuid);</pre>
+      </details>
+
+      <div class="popup-actions" style="margin-top:16px;">
+        <button type="button" class="btn btn-outline" id="resetCloudBtn">Reset</button>
+        <button type="button" class="btn btn-primary" id="saveCloudBtn">Save &amp; Connect</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Print Targets -->
+  <div id="printArea" aria-hidden="true"></div>
+  <iframe id="pdfPrintFrame" title="PDF Print Frame" class="hidden-print-frame"></iframe>
+
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
