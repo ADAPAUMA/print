@@ -165,11 +165,12 @@
       `${cfg.SUPABASE_URL}/rest/v1/super_admins?user_id=eq.${encodeURIComponent(user.id)}&select=user_id`,
       { headers: await authenticatedHeaders(), cache: 'no-store' }
     );
-    shopManagerLink.hidden = !superAdminResponse.ok;
+    let isSuperAdmin = false;
     if (superAdminResponse.ok) {
       const superAdmins = await superAdminResponse.json();
-      shopManagerLink.hidden = !Array.isArray(superAdmins) || superAdmins.length === 0;
+      isSuperAdmin = Array.isArray(superAdmins) && superAdmins.length > 0;
     }
+    shopManagerLink.hidden = !isSuperAdmin;
 
     const shopsResponse = await fetch(
       `${cfg.SUPABASE_URL}/rest/v1/print_shops?select=id,name,owner_id,is_active&order=id.asc`,
@@ -179,8 +180,11 @@
       const detail = await shopsResponse.text();
       throw new Error(`Could not load shops: ${detail || shopsResponse.status}`);
     }
-    availableShops = await shopsResponse.json();
-    if (!Array.isArray(availableShops)) throw new Error('The shops response was invalid.');
+    const allAssignedShops = await shopsResponse.json();
+    if (!Array.isArray(allAssignedShops)) throw new Error('The shops response was invalid.');
+    availableShops = isSuperAdmin
+      ? allAssignedShops
+      : allAssignedShops.filter((shop) => shop.owner_id === user.id && shop.is_active === true);
     const isShopOwner = availableShops.length > 0;
     if (!isShopOwner) {
       throw new Error('No shop is assigned to this account. Ask the super admin to assign its Auth UID.');
@@ -530,7 +534,8 @@
           headers: await authenticatedHeaders()
         });
         if (removed.storagePath) {
-          await fetch(`${cfg.SUPABASE_URL}/storage/v1/object/${cfg.STORAGE_BUCKET}/${removed.storagePath}`, {
+          const encodedPath = removed.storagePath.split('/').map(encodeURIComponent).join('/');
+          await fetch(`${cfg.SUPABASE_URL}/storage/v1/object/${cfg.STORAGE_BUCKET}/${encodedPath}`, {
             method: 'DELETE',
             headers: await authenticatedHeaders()
           });

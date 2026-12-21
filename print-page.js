@@ -117,13 +117,13 @@
     const isSuperAdmin = Array.isArray(superAdmins) && superAdmins.length > 0;
     const assigned = isSuperAdmin
       ? shops
-      : shops.filter((shop) => shop.owner_id === user.id);
+      : shops.filter((shop) => shop.owner_id === user.id && shop.is_active === true);
 
     activeShop = requestedShopId
       ? assigned.find((shop) => shop.id === requestedShopId) || null
       : assigned[0] || null;
 
-    if (!activeShop) throw new Error('No shop is assigned to this account for this print page.');
+    if (!activeShop) throw new Error('No active shop is assigned to this account for this print page.');
     cfg.SHOP_ID = activeShop.id;
     cfg.SHOP_NAME = activeShop.name;
   }
