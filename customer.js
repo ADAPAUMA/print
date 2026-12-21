@@ -181,7 +181,10 @@
 
   async function uploadToSupabase(jobId) {
     const safeName = pendingFile.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const objectPath = `${encodeURIComponent(cfg.SHOP_ID)}/${jobId}-${safeName}`;
+    const shopFolder = encodeURIComponent(cfg.SHOP_ID);
+    const jobFolder = encodeURIComponent(jobId);
+    const fileName = encodeURIComponent(safeName);
+    const objectPath = `${shopFolder}/${jobFolder}/${fileName}`;
     const uploadEndpoint = `${cfg.SUPABASE_URL}/storage/v1/object/${cfg.STORAGE_BUCKET}/${objectPath}`;
 
     const storageRes = await fetch(uploadEndpoint, {
@@ -205,8 +208,7 @@
       file_size: pendingFile.size,
       color_mode: colorMode,
       copies,
-      file_url: '',
-      storage_path: `${cfg.SHOP_ID}/${jobId}-${safeName}`,
+      storage_path: `${cfg.SHOP_ID}/${jobId}/${safeName}`,
       status: 'pending'
     };
 

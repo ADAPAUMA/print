@@ -165,7 +165,14 @@
   }
 
   async function downloadJob(job) {
-    const path = String(job.storage_path || '');
+    let path = String(job.storage_path || '');
+    if (!path && job.file_url) {
+      const marker = `/object/public/${cfg.STORAGE_BUCKET}/`;
+      const markerIndex = job.file_url.indexOf(marker);
+      if (markerIndex >= 0) {
+        path = decodeURIComponent(job.file_url.slice(markerIndex + marker.length));
+      }
+    }
     if (!path) throw new Error('This job has no storage path.');
     const response = await fetch(`${cfg.SUPABASE_URL}/storage/v1/object/sign/${cfg.STORAGE_BUCKET}`, {
       method: 'POST',

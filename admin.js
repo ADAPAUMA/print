@@ -397,6 +397,17 @@
     return `${cfg.SUPABASE_URL}${signedPath.startsWith('/') ? '' : '/'}${signedPath}`;
   }
 
+  function legacyStoragePath(job) {
+    if (job.storagePath) return job.storagePath;
+    if (!job.fileUrl) return '';
+    const marker = `/object/public/${cfg.STORAGE_BUCKET}/`;
+    const markerIndex = job.fileUrl.indexOf(marker);
+    if (markerIndex >= 0) {
+      return decodeURIComponent(job.fileUrl.slice(markerIndex + marker.length));
+    }
+    return '';
+  }
+
   async function resolvePreviewUrl(job) {
     if (job.dataUrl) {
       if (job.type === 'application/pdf' || job.name.toLowerCase().endsWith('.pdf')) {
@@ -405,10 +416,12 @@
       }
       return job.dataUrl;
     }
-    if (job.isCloud && job.storagePath) {
-      return createSignedFileUrl(job.storagePath);
+    if (job.isCloud) {
+      const storagePath = legacyStoragePath(job);
+      if (!storagePath) throw new Error('This legacy job has no readable storage path.');
+      return createSignedFileUrl(storagePath);
     }
-    return job.fileUrl || '';
+    return '';
   }
 
   async function showPrintPopup(job) {
