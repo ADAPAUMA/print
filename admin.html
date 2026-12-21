@@ -106,7 +106,7 @@
   <div class="popup-backdrop" id="printPopup" hidden>
     <div class="popup-card" role="dialog" aria-modal="true" aria-labelledby="popupFileName">
       <div class="popup-top">
-        <span class="new-pill">New Customer File</span>
+        <span class="new-pill">Print Preview</span>
         <button type="button" class="close-btn" id="closePopupBtn" aria-label="Close popup">&times;</button>
       </div>
 
@@ -126,10 +126,24 @@
         </div>
       </div>
 
+      <div class="print-edit-options">
+        <label>
+          <span>Print color</span>
+          <select id="popupColorInput" class="form-input">
+            <option value="bw">Black &amp; White</option>
+            <option value="color">Color</option>
+          </select>
+        </label>
+        <label>
+          <span>Copies</span>
+          <input type="number" id="popupCopiesInput" class="form-input" min="1" max="100" value="1" />
+        </label>
+      </div>
+
       <div class="popup-preview" id="popupPreview"></div>
 
       <div class="popup-actions">
-        <button type="button" class="btn btn-outline btn-lg" id="dismissPopupBtn">Later</button>
+        <button type="button" class="btn btn-outline btn-lg" id="openPreviewBtn" disabled>Full Preview</button>
         <button type="button" class="btn btn-primary btn-lg" id="instantPrintBtn">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
             <polyline points="6 9 6 2 18 2 18 9"></polyline>

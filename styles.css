@@ -560,6 +560,21 @@ a {
   margin-bottom: 14px;
 }
 
+.print-edit-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.print-edit-options label span {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 .spec-chip {
   padding: 10px 12px;
   border-radius: 10px;

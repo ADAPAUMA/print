@@ -10,6 +10,8 @@
   const seenIds = new Set();
   let activePopupJob = null;
   let activeBlobUrl = null;
+  let activePreviewUrl = '';
+  let previewRequestId = 0;
   let soundEnabled = true;
   let cloudPollTimer = null;
   let currentTab = 'all';
@@ -71,10 +73,12 @@
   const popupColorBadge = document.getElementById('popupColorBadge');
   const popupColorText = document.getElementById('popupColorText');
   const popupCopiesText = document.getElementById('popupCopiesText');
+  const popupColorInput = document.getElementById('popupColorInput');
+  const popupCopiesInput = document.getElementById('popupCopiesInput');
   const popupPreview = document.getElementById('popupPreview');
   const instantPrintBtn = document.getElementById('instantPrintBtn');
+  const openPreviewBtn = document.getElementById('openPreviewBtn');
   const closePopupBtn = document.getElementById('closePopupBtn');
-  const dismissPopupBtn = document.getElementById('dismissPopupBtn');
 
   const cloudModal = document.getElementById('cloudModal');
   const closeCloudModalBtn = document.getElementById('closeCloudModalBtn');
@@ -298,7 +302,7 @@
             </div>
             <div class="queue-item-btns">
               <button type="button" class="btn btn-primary btn-sm" data-print-id="${escapeHtml(job.id)}">
-                ${isPrinted ? 'Reprint' : 'Print'}
+                ${isPrinted ? 'Reprint' : 'Preview'}
               </button>
               <button type="button" class="btn btn-ghost btn-sm" data-delete-id="${escapeHtml(job.id)}" title="Remove">
                 &times;
@@ -332,49 +336,78 @@
 
   async function showPrintPopup(job) {
     activePopupJob = job;
+    const requestId = ++previewRequestId;
     popupFileName.textContent = job.name;
     popupFileMeta.textContent = `${(job.type || 'FILE').toUpperCase()} • ${formatBytes(job.size)}`;
 
-    const isColor = job.colorMode === 'color';
-    const copiesCount = Number(job.copies) || 1;
-    popupColorText.textContent = isColor ? 'COLOR' : 'B&W (Black & White)';
-    popupColorBadge.className = `spec-chip ${isColor ? 'chip-color' : 'chip-bw'}`;
-    popupCopiesText.textContent = `${copiesCount} ${copiesCount === 1 ? 'Copy' : 'Copies'}`;
+    popupColorInput.value = job.colorMode === 'color' ? 'color' : 'bw';
+    popupCopiesInput.value = String(Math.max(1, Math.min(100, Number(job.copies) || 1)));
+    updatePopupPrintSettings();
 
     if (activeBlobUrl) {
       URL.revokeObjectURL(activeBlobUrl);
       activeBlobUrl = null;
     }
 
+    activePreviewUrl = '';
+    openPreviewBtn.disabled = true;
     popupPreview.innerHTML = '<div style="color:#64748b;font-size:0.9rem;">Loading preview...</div>';
     printPopup.hidden = false;
 
-    const srcUrl = await resolvePreviewUrl(job);
-    popupPreview.innerHTML = '';
+    try {
+      const srcUrl = await resolvePreviewUrl(job);
+      if (requestId !== previewRequestId) return;
+      activePreviewUrl = srcUrl;
+      openPreviewBtn.disabled = !srcUrl;
+      popupPreview.innerHTML = '';
 
-    if (job.type && job.type.startsWith('image/')) {
-      const img = document.createElement('img');
-      img.src = srcUrl;
-      img.alt = job.name;
-      if (!isColor) img.classList.add('bw-filter');
-      popupPreview.appendChild(img);
-    } else if (job.type === 'application/pdf' || job.name.toLowerCase().endsWith('.pdf')) {
-      const frame = document.createElement('iframe');
-      frame.src = srcUrl;
-      frame.title = job.name;
-      popupPreview.appendChild(frame);
-    } else if (job.textContent) {
-      const pre = document.createElement('pre');
-      pre.textContent = job.textContent;
-      popupPreview.appendChild(pre);
-    } else {
-      popupPreview.innerHTML = `<div style="color:#64748b;font-size:0.9rem;">Ready to print: ${escapeHtml(job.name)}</div>`;
+      if (job.type && job.type.startsWith('image/')) {
+        const img = document.createElement('img');
+        img.src = srcUrl;
+        img.alt = job.name;
+        popupPreview.appendChild(img);
+      } else if (job.type === 'application/pdf' || job.name.toLowerCase().endsWith('.pdf')) {
+        const frame = document.createElement('iframe');
+        frame.src = srcUrl;
+        frame.title = job.name;
+        popupPreview.appendChild(frame);
+      } else if (job.textContent) {
+        const pre = document.createElement('pre');
+        pre.textContent = job.textContent;
+        popupPreview.appendChild(pre);
+      } else {
+        popupPreview.innerHTML = `<div style="color:#64748b;font-size:0.9rem;">Preview is not available for this file type. Use Full Preview to open it.</div>`;
+      }
+      updatePopupPreviewColor();
+    } catch (error) {
+      if (requestId !== previewRequestId) return;
+      popupPreview.textContent = `Preview could not be loaded: ${error.message || 'Please check the file and storage access.'}`;
     }
+  }
+
+  function updatePopupPrintSettings() {
+    if (!activePopupJob) return;
+    const isColor = popupColorInput.value === 'color';
+    const copiesCount = Math.max(1, Math.min(100, Number.parseInt(popupCopiesInput.value, 10) || 1));
+    popupCopiesInput.value = String(copiesCount);
+    activePopupJob.colorMode = isColor ? 'color' : 'bw';
+    activePopupJob.copies = copiesCount;
+    popupColorText.textContent = isColor ? 'COLOR' : 'B&W (Black & White)';
+    popupColorBadge.className = `spec-chip ${isColor ? 'chip-color' : 'chip-bw'}`;
+    popupCopiesText.textContent = `${copiesCount} ${copiesCount === 1 ? 'Copy' : 'Copies'}`;
+    updatePopupPreviewColor();
+    renderQueue();
+  }
+
+  function updatePopupPreviewColor() {
+    const preview = popupPreview.querySelector('img, iframe');
+    if (preview) preview.classList.toggle('bw-filter', popupColorInput.value !== 'color');
   }
 
   function closePopup() {
     printPopup.hidden = true;
     activePopupJob = null;
+    previewRequestId++;
   }
 
   async function markCloudJobPrinted(job) {
@@ -557,7 +590,9 @@
       unlockAdmin();
       adminPasswordInput.value = '';
     } catch (error) {
-      loginErrorText.textContent = error.message || 'Sign-in failed. Please try again.';
+      loginErrorText.textContent = error instanceof TypeError
+        ? 'Could not reach Supabase. Check Cloud Setup URL/key and your internet connection.'
+        : (error.message || 'Sign-in failed. Please try again.');
       adminPasswordInput.select();
     }
   });
@@ -602,20 +637,28 @@
     if (activePopupJob) printJob(activePopupJob);
   });
 
+  popupColorInput.addEventListener('change', updatePopupPrintSettings);
+  popupCopiesInput.addEventListener('input', updatePopupPrintSettings);
+
+  openPreviewBtn.addEventListener('click', () => {
+    if (activePreviewUrl) window.open(activePreviewUrl, '_blank', 'noopener');
+  });
+
   closePopupBtn.addEventListener('click', closePopup);
-  dismissPopupBtn.addEventListener('click', closePopup);
   printPopup.addEventListener('click', (e) => {
     if (e.target === printPopup) closePopup();
   });
 
   // Cloud Setup Modal
-  openCloudSetupBtn.addEventListener('click', () => {
+  function openCloudSetupModal() {
     cfgShopName.value = cfg.SHOP_NAME;
     cfgShopId.value = cfg.SHOP_ID;
     cfgSupabaseUrl.value = cfg.SUPABASE_URL;
     cfgSupabaseKey.value = cfg.SUPABASE_ANON_KEY;
     cloudModal.hidden = false;
-  });
+  }
+
+  openCloudSetupBtn.addEventListener('click', openCloudSetupModal);
 
   closeCloudModalBtn.addEventListener('click', () => { cloudModal.hidden = true; });
   cloudModal.addEventListener('click', (e) => {
@@ -633,6 +676,7 @@
     cfg = getConfig();
     updateHeaderAndStatus();
     startCloudPolling();
+    loginErrorText.textContent = '';
     cloudModal.hidden = true;
   });
 
@@ -641,6 +685,7 @@
     cfg = getConfig();
     updateHeaderAndStatus();
     startCloudPolling();
+    loginErrorText.textContent = '';
     cloudModal.hidden = true;
   });
 
