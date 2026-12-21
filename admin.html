@@ -54,7 +54,10 @@
             <span class="pulse-dot"></span>
             <span id="modeStatusText">Cloud Live</span>
           </div>
-          <a class="btn btn-sm btn-outline" href="customer.html">Customer Upload</a>
+          <a class="btn btn-sm btn-outline" id="customerUploadLink" href="customer.html">Customer Upload</a>
+          <a class="btn btn-sm btn-outline" id="bwPrintLink" href="bw-print.html">B&amp;W Print Page</a>
+          <a class="btn btn-sm btn-outline" id="colorPrintLink" href="color-print.html">Color Print Page</a>
+          <a class="btn btn-sm btn-outline" id="shopManagerLink" href="shop-management.html" hidden>Shop Management</a>
           <button type="button" class="btn btn-sm btn-outline" id="soundToggleBtn" title="Toggle notification sound">
             Sound: ON
           </button>
@@ -164,16 +167,10 @@
         <button type="button" class="close-btn" id="closeCloudModalBtn" aria-label="Close">&times;</button>
       </div>
       <p class="subtitle" style="margin-bottom:14px;">
-        Create the admin user in Supabase Authentication, replace ADMIN-UUID-HERE below with that user's UID, then run this SQL. Set print-files to Private.
+        Set the Supabase project connection here. Create shop admins in Supabase Authentication, then use Shop Management to assign their UIDs.
       </p>
 
       <div class="cloud-form">
-        <label for="cfgShopName">Shop Name</label>
-        <input type="text" id="cfgShopName" class="form-input" placeholder="Smart Xerox & Print" />
-
-        <label for="cfgShopId">Shop ID</label>
-        <input type="text" id="cfgShopId" class="form-input" placeholder="SHOP-01" />
-
         <label for="cfgSupabaseUrl">Supabase Project URL</label>
         <input type="text" id="cfgSupabaseUrl" class="form-input" />
 
@@ -182,59 +179,8 @@
       </div>
 
       <details class="sql-help" open>
-        <summary>Database Access Policies</summary>
-        <pre id="supabaseSqlSnippet">create table if not exists public.print_jobs (
-  id text primary key,
-  shop_id text not null,
-  file_name text not null,
-  file_type text,
-  file_size bigint,
-  color_mode text default 'bw',
-  copies int default 1,
-  file_url text not null,
-  storage_path text,
-  status text default 'pending',
-  created_at timestamptz default now()
-);
-alter table public.print_jobs enable row level security;
-
-drop policy if exists "public_rw" on public.print_jobs;
-drop policy if exists "customer_submit_job" on public.print_jobs;
-drop policy if exists "admin_all_jobs" on public.print_jobs;
-drop policy if exists "admin_read_jobs" on public.print_jobs;
-drop policy if exists "admin_update_jobs" on public.print_jobs;
-drop policy if exists "admin_delete_jobs" on public.print_jobs;
-
-create policy "customer_submit_job"
-on public.print_jobs for insert to anon
-with check (shop_id = 'SHOP-01');
-
-create policy "admin_all_jobs"
-on public.print_jobs for all to authenticated
-using (auth.uid() = 'ADMIN-UUID-HERE'::uuid)
-with check (auth.uid() = 'ADMIN-UUID-HERE'::uuid);
-
-grant insert on public.print_jobs to anon;
-grant select, update, delete on public.print_jobs to authenticated;
-
-drop policy if exists "print_files_anon_insert" on storage.objects;
-drop policy if exists "print_files_anon_select" on storage.objects;
-drop policy if exists "print_files_anon_delete" on storage.objects;
-drop policy if exists "customer_upload_file" on storage.objects;
-drop policy if exists "admin_read_files" on storage.objects;
-drop policy if exists "admin_delete_files" on storage.objects;
-
-create policy "customer_upload_file"
-on storage.objects for insert to anon
-with check (bucket_id = 'print-files');
-
-create policy "admin_read_files"
-on storage.objects for select to authenticated
-using (bucket_id = 'print-files' and auth.uid() = 'ADMIN-UUID-HERE'::uuid);
-
-create policy "admin_delete_files"
-on storage.objects for delete to authenticated
-using (bucket_id = 'print-files' and auth.uid() = 'ADMIN-UUID-HERE'::uuid);</pre>
+        <summary>Multi-shop database policies</summary>
+        <p>Run the multi-shop SQL shared separately in Supabase SQL Editor after replacing <code>OWNER-UUID-HERE</code> with the owner Auth UID.</p>
       </details>
 
       <div class="popup-actions" style="margin-top:16px;">

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>B&W Print Queue</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="shop-body" data-print-mode="bw">
+  <div class="lock-screen" id="printLockScreen">
+    <div class="lock-card">
+      <h1>Shop B&amp;W Print Login</h1>
+      <p class="subtitle">Sign in to open this shop's black-and-white print queue.</p>
+      <form id="printLoginForm" class="lock-form">
+        <input type="email" id="printEmailInput" class="form-input" placeholder="Admin email" autocomplete="username" required />
+        <input type="password" id="printPasswordInput" class="form-input" placeholder="Admin password" autocomplete="current-password" required />
+        <p class="form-error" id="printLoginError"></p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="printApp" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand"><strong id="printShopTitle">Print Shop</strong></div>
+        <div class="topbar-actions">
+          <span class="live-badge">B&amp;W Print</span>
+          <a class="btn btn-sm btn-outline" id="printAdminLink" href="admin.html">Admin Queue</a>
+          <button type="button" class="btn btn-sm btn-ghost" id="printSignOutBtn">Sign Out</button>
+        </div>
+      </div>
+    </header>
+    <main class="admin-single-main">
+      <section class="queue-panel">
+        <div class="queue-head"><h1 id="printPageTitle">B&amp;W Print Queue</h1></div>
+        <div id="printQueue" class="print-job-list">
+          <div class="empty-queue">Loading print jobs...</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="printArea" aria-hidden="true"></div>
+  <script src="config.js"></script>
+  <script src="print-page.js"></script>
+</body>
+</html>

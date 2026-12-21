@@ -256,6 +256,99 @@ a {
   box-shadow: var(--shadow);
 }
 
+.shop-manager-panel h1 {
+  margin: 0 0 4px;
+  font-size: 1.35rem;
+}
+
+.shop-create-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.next-shop-preview {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.shop-create-form label span,
+.active-shop-panel label {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.shop-manager-panel .form-error {
+  margin-top: 10px;
+}
+
+.shop-qr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.shop-qr-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  text-align: center;
+}
+
+.shop-qr-code {
+  display: grid;
+  min-height: 130px;
+  place-items: center;
+  margin: 10px 0;
+  padding: 8px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.shop-qr-code img,
+.shop-qr-code canvas {
+  max-width: 100%;
+  height: auto;
+}
+
+.shop-qr-card strong,
+.shop-qr-card small {
+  display: block;
+}
+
+.shop-qr-card small {
+  color: var(--text-light);
+  overflow-wrap: anywhere;
+}
+
+.shop-qr-card a {
+  display: block;
+  margin-top: 6px;
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.active-shop-panel {
+  display: grid;
+  grid-template-columns: minmax(160px, 320px);
+}
+
+.shop-manager-panel[hidden],
+.active-shop-panel[hidden] {
+  display: none;
+}
+
 .qr-panel {
   text-align: center;
 }
@@ -965,6 +1058,41 @@ a {
   display: none;
 }
 
+.print-job-list {
+  display: grid;
+  gap: 10px;
+}
+
+.print-job-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.print-job-row div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.print-job-row small {
+  color: var(--text-muted);
+}
+
+.print-job-row.is-printed {
+  opacity: 0.72;
+}
+
+.print-pdf-frame {
+  width: 100%;
+  min-height: 80vh;
+}
+
 .hidden-print-frame {
   position: fixed;
   width: 0;
@@ -1047,6 +1175,10 @@ a {
   .shop-main,
   .customer-layout,
   .qr-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .shop-create-form {
     grid-template-columns: 1fr;
   }
 }

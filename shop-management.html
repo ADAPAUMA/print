@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shop Management — Smart Xerox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body class="shop-body">
+  <div class="lock-screen" id="shopManagerLockScreen">
+    <div class="lock-card">
+      <div class="brand center-brand">
+        <span class="brand-icon" aria-hidden="true">⌂</span>
+        <span>Shop <strong>Management</strong></span>
+      </div>
+      <h1>Owner Sign In</h1>
+      <p class="subtitle">Sign in with the owner account to create shops and their separate QR codes.</p>
+      <form id="shopManagerLoginForm" class="lock-form">
+        <input type="email" id="shopManagerEmail" class="form-input" placeholder="Owner email" autocomplete="username" required />
+        <input type="password" id="shopManagerPassword" class="form-input" placeholder="Owner password" autocomplete="current-password" required />
+        <p class="form-error" id="shopManagerLoginError"></p>
+        <button type="submit" class="btn btn-primary btn-lg btn-block">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="shopManagerApp" hidden>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand"><span class="brand-icon" aria-hidden="true">⌂</span><strong>Shop Management</strong></div>
+        <div class="topbar-actions">
+          <a class="btn btn-sm btn-outline" href="admin.html">Print Queue</a>
+          <button type="button" class="btn btn-sm btn-ghost" id="shopManagerSignOut">Sign Out</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-single-main">
+      <section class="queue-panel shop-manager-panel">
+        <div class="queue-head">
+          <div>
+            <h1>Create and manage shops</h1>
+            <p class="subtitle">Create the shop admin in Supabase Authentication, then enter their UID to add a new shop.</p>
+          </div>
+        </div>
+        <form class="shop-create-form" id="shopCreateForm">
+          <label>
+            <span>Shop name</span>
+            <input type="text" class="form-input" id="newShopNameInput" placeholder="Example: Uma Xerox Center" required />
+          </label>
+          <label class="shop-admin-uid-field">
+            <span>Shop admin Auth UID</span>
+            <input type="text" class="form-input" id="newShopAdminUidInput" placeholder="UUID from Supabase Authentication" required />
+          </label>
+          <button type="submit" class="btn btn-primary">Create Shop</button>
+        </form>
+        <p class="form-error" id="shopManagerError"></p>
+        <div class="shop-qr-grid" id="shopQrGrid"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="printArea" aria-hidden="true"></div>
+
+  <script src="config.js"></script>
+  <script src="shop-management.js"></script>
+</body>
+</html>

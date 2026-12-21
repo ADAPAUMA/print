@@ -5,6 +5,7 @@
   const STORAGE_KEY = 'xerox_latest_upload';
   const CLOUD_OVERRIDE_KEY = 'xerox_cloud_override';
   const AUTH_SESSION_KEY = 'xerox_supabase_admin_session';
+  const requestedShopId = new URLSearchParams(window.location.search).get('shop') || '';
 
   const receivedJobs = [];
   const seenIds = new Set();
@@ -16,6 +17,8 @@
   let cloudPollTimer = null;
   let currentTab = 'all';
   let isUnlocked = false;
+  let availableShops = [];
+  let activeShopId = '';
 
   function getConfig() {
     const base = window.XEROX_CONFIG || {};
@@ -59,6 +62,10 @@
   const modeStatusText = document.getElementById('modeStatusText');
   const soundToggleBtn = document.getElementById('soundToggleBtn');
   const openCloudSetupBtn = document.getElementById('openCloudSetupBtn');
+  const customerUploadLink = document.getElementById('customerUploadLink');
+  const bwPrintLink = document.getElementById('bwPrintLink');
+  const colorPrintLink = document.getElementById('colorPrintLink');
+  const shopManagerLink = document.getElementById('shopManagerLink');
 
   const statPending = document.getElementById('statPending');
   const statPrinted = document.getElementById('statPrinted');
@@ -82,8 +89,6 @@
 
   const cloudModal = document.getElementById('cloudModal');
   const closeCloudModalBtn = document.getElementById('closeCloudModalBtn');
-  const cfgShopName = document.getElementById('cfgShopName');
-  const cfgShopId = document.getElementById('cfgShopId');
   const cfgSupabaseUrl = document.getElementById('cfgSupabaseUrl');
   const cfgSupabaseKey = document.getElementById('cfgSupabaseKey');
   const saveCloudBtn = document.getElementById('saveCloudBtn');
@@ -149,7 +154,75 @@
     return { apikey: cfg.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, ...extra };
   }
 
-  function unlockAdmin() {
+  async function loadShopAccess(preferredShopId = '') {
+    const userResponse = await fetch(`${cfg.SUPABASE_URL}/auth/v1/user`, {
+      headers: await authenticatedHeaders()
+    });
+    if (!userResponse.ok) throw new Error('Could not verify the signed-in Supabase user.');
+    const user = await userResponse.json();
+
+    const ownerResponse = await fetch(
+      `${cfg.SUPABASE_URL}/rest/v1/print_shop_owners?user_id=eq.${encodeURIComponent(user.id)}&select=user_id`,
+      { headers: await authenticatedHeaders(), cache: 'no-store' }
+    );
+    if (!ownerResponse.ok) {
+      shopManagerLink.hidden = true;
+      setActiveShop({ id: 'SHOP-01', name: cfg.SHOP_NAME || 'Smart Xerox & Print' }, false);
+      return;
+    }
+    const owners = await ownerResponse.json();
+    const isShopOwner = Array.isArray(owners) && owners.length > 0;
+    shopManagerLink.hidden = !isShopOwner;
+
+    const shopsResponse = await fetch(
+      `${cfg.SUPABASE_URL}/rest/v1/print_shops?select=id,name,admin_user_id&order=id.asc`,
+      { headers: await authenticatedHeaders(), cache: 'no-store' }
+    );
+    if (!shopsResponse.ok) {
+      shopManagerLink.hidden = true;
+      setActiveShop({ id: 'SHOP-01', name: cfg.SHOP_NAME || 'Smart Xerox & Print' }, false);
+      return;
+    }
+    availableShops = await shopsResponse.json();
+    if (!Array.isArray(availableShops)) throw new Error('The shops response was invalid.');
+    if (!isShopOwner && availableShops.length === 0) {
+      throw new Error('No shop is assigned to this admin account. Ask the owner to assign its Auth UID.');
+    }
+
+    if (requestedShopId && !availableShops.some((shop) => shop.id === requestedShopId)) {
+      throw new Error('This admin account is not assigned to the requested shop.');
+    }
+
+    const selectedShop = availableShops.find((shop) => shop.id === requestedShopId)
+      || availableShops.find((shop) => shop.id === preferredShopId)
+      || availableShops.find((shop) => shop.id === cfg.SHOP_ID)
+      || availableShops[0];
+    setActiveShop(selectedShop || null, false);
+  }
+
+  function setActiveShop(shop, restartPolling = true) {
+    activeShopId = shop ? shop.id : '';
+    cfg.SHOP_ID = shop ? shop.id : '';
+    cfg.SHOP_NAME = shop ? shop.name : 'Shop Management';
+    customerUploadLink.href = shop
+      ? `customer.html?shop=${encodeURIComponent(shop.id)}`
+      : 'customer.html';
+    bwPrintLink.href = shop
+      ? `bw-print.html?shop=${encodeURIComponent(shop.id)}`
+      : 'bw-print.html';
+    colorPrintLink.href = shop
+      ? `color-print.html?shop=${encodeURIComponent(shop.id)}`
+      : 'color-print.html';
+    receivedJobs.length = 0;
+    seenIds.clear();
+    closePopup();
+    updateHeaderAndStatus();
+    renderQueue();
+    if (restartPolling) startCloudPolling();
+  }
+
+  async function unlockAdmin(preferredShopId = '') {
+    await loadShopAccess(preferredShopId);
     isUnlocked = true;
     adminLockScreen.hidden = true;
     adminApp.hidden = false;
@@ -503,7 +576,7 @@
   }
 
   async function pollCloudJobs() {
-    if (!isUnlocked || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) return;
+    if (!isUnlocked || !activeShopId || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) return;
     try {
       const endpoint = `${cfg.SUPABASE_URL}/rest/v1/print_jobs?shop_id=eq.${encodeURIComponent(cfg.SHOP_ID)}&order=created_at.desc&limit=25`;
       const res = await fetch(endpoint, {
@@ -545,7 +618,7 @@
       clearInterval(cloudPollTimer);
       cloudPollTimer = null;
     }
-    if (isUnlocked && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) {
+    if (isUnlocked && activeShopId && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) {
       pollCloudJobs();
       cloudPollTimer = setInterval(pollCloudJobs, 2000);
     }
@@ -587,9 +660,10 @@
     }
     try {
       await signIn(adminEmailInput.value.trim(), adminPasswordInput.value);
-      unlockAdmin();
+      await unlockAdmin();
       adminPasswordInput.value = '';
     } catch (error) {
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
       loginErrorText.textContent = error instanceof TypeError
         ? 'Could not reach Supabase. Check Cloud Setup URL/key and your internet connection.'
         : (error.message || 'Sign-in failed. Please try again.');
@@ -651,8 +725,6 @@
 
   // Cloud Setup Modal
   function openCloudSetupModal() {
-    cfgShopName.value = cfg.SHOP_NAME;
-    cfgShopId.value = cfg.SHOP_ID;
     cfgSupabaseUrl.value = cfg.SUPABASE_URL;
     cfgSupabaseKey.value = cfg.SUPABASE_ANON_KEY;
     cloudModal.hidden = false;
@@ -667,13 +739,13 @@
 
   saveCloudBtn.addEventListener('click', () => {
     const updated = {
-      SHOP_NAME: cfgShopName.value.trim() || 'Smart Xerox & Print',
-      SHOP_ID: cfgShopId.value.trim() || 'SHOP-01',
       SUPABASE_URL: cfgSupabaseUrl.value.trim().replace(/\/+$/, ''),
       SUPABASE_ANON_KEY: cfgSupabaseKey.value.trim()
     };
     localStorage.setItem(CLOUD_OVERRIDE_KEY, JSON.stringify(updated));
     cfg = getConfig();
+    const currentShop = availableShops.find((shop) => shop.id === activeShopId);
+    if (currentShop) setActiveShop(currentShop, false);
     updateHeaderAndStatus();
     startCloudPolling();
     loginErrorText.textContent = '';
@@ -683,6 +755,8 @@
   resetCloudBtn.addEventListener('click', () => {
     localStorage.removeItem(CLOUD_OVERRIDE_KEY);
     cfg = getConfig();
+    const currentShop = availableShops.find((shop) => shop.id === activeShopId);
+    if (currentShop) setActiveShop(currentShop, false);
     updateHeaderAndStatus();
     startCloudPolling();
     loginErrorText.textContent = '';
@@ -700,11 +774,12 @@
   (async () => {
     try {
       if (await getAccessToken()) {
-        unlockAdmin();
+        await unlockAdmin();
         return;
       }
-    } catch {
+    } catch (error) {
       sessionStorage.removeItem(AUTH_SESSION_KEY);
+      loginErrorText.textContent = error.message || 'Could not restore the admin session.';
     }
     adminLockScreen.hidden = false;
     adminApp.hidden = true;
