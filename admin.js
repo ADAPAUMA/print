@@ -29,7 +29,7 @@
       override = {};
     }
     return {
-      SHOP_ID: override.SHOP_ID || base.SHOP_ID || 'SHOP-01',
+      SHOP_ID: override.SHOP_ID || base.SHOP_ID || '',
       SHOP_NAME: override.SHOP_NAME || base.SHOP_NAME || 'Smart Xerox & Print',
       SUPABASE_URL: (override.SUPABASE_URL || base.SUPABASE_URL || '').replace(/\/+$/, ''),
       SUPABASE_ANON_KEY: override.SUPABASE_ANON_KEY || base.SUPABASE_ANON_KEY || '',
@@ -161,32 +161,29 @@
     if (!userResponse.ok) throw new Error('Could not verify the signed-in Supabase user.');
     const user = await userResponse.json();
 
-    const ownerResponse = await fetch(
-      `${cfg.SUPABASE_URL}/rest/v1/print_shop_owners?user_id=eq.${encodeURIComponent(user.id)}&select=user_id`,
+    const superAdminResponse = await fetch(
+      `${cfg.SUPABASE_URL}/rest/v1/super_admins?user_id=eq.${encodeURIComponent(user.id)}&select=user_id`,
       { headers: await authenticatedHeaders(), cache: 'no-store' }
     );
-    if (!ownerResponse.ok) {
-      shopManagerLink.hidden = true;
-      setActiveShop({ id: 'SHOP-01', name: cfg.SHOP_NAME || 'Smart Xerox & Print' }, false);
-      return;
+    shopManagerLink.hidden = !superAdminResponse.ok;
+    if (superAdminResponse.ok) {
+      const superAdmins = await superAdminResponse.json();
+      shopManagerLink.hidden = !Array.isArray(superAdmins) || superAdmins.length === 0;
     }
-    const owners = await ownerResponse.json();
-    const isShopOwner = Array.isArray(owners) && owners.length > 0;
-    shopManagerLink.hidden = !isShopOwner;
 
     const shopsResponse = await fetch(
-      `${cfg.SUPABASE_URL}/rest/v1/print_shops?select=id,name,admin_user_id&order=id.asc`,
+      `${cfg.SUPABASE_URL}/rest/v1/print_shops?select=id,name,owner_id,is_active&order=id.asc`,
       { headers: await authenticatedHeaders(), cache: 'no-store' }
     );
     if (!shopsResponse.ok) {
-      shopManagerLink.hidden = true;
-      setActiveShop({ id: 'SHOP-01', name: cfg.SHOP_NAME || 'Smart Xerox & Print' }, false);
-      return;
+      const detail = await shopsResponse.text();
+      throw new Error(`Could not load shops: ${detail || shopsResponse.status}`);
     }
     availableShops = await shopsResponse.json();
     if (!Array.isArray(availableShops)) throw new Error('The shops response was invalid.');
-    if (!isShopOwner && availableShops.length === 0) {
-      throw new Error('No shop is assigned to this admin account. Ask the owner to assign its Auth UID.');
+    const isShopOwner = availableShops.length > 0;
+    if (!isShopOwner) {
+      throw new Error('No shop is assigned to this account. Ask the super admin to assign its Auth UID.');
     }
 
     if (requestedShopId && !availableShops.some((shop) => shop.id === requestedShopId)) {
@@ -387,6 +384,19 @@
       .join('');
   }
 
+  async function createSignedFileUrl(storagePath) {
+    const response = await fetch(`${cfg.SUPABASE_URL}/storage/v1/object/sign/${cfg.STORAGE_BUCKET}`, {
+      method: 'POST',
+      headers: await authenticatedHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ expiresIn: 3600, path: storagePath })
+    });
+    if (!response.ok) throw new Error('Could not create a signed file URL.');
+    const result = await response.json();
+    const signedPath = result.signedURL || result.signedUrl;
+    if (!signedPath) throw new Error('Supabase did not return a signed file URL.');
+    return `${cfg.SUPABASE_URL}${signedPath.startsWith('/') ? '' : '/'}${signedPath}`;
+  }
+
   async function resolvePreviewUrl(job) {
     if (job.dataUrl) {
       if (job.type === 'application/pdf' || job.name.toLowerCase().endsWith('.pdf')) {
@@ -396,13 +406,7 @@
       return job.dataUrl;
     }
     if (job.isCloud && job.storagePath) {
-      const path = job.storagePath.split('/').map(encodeURIComponent).join('/');
-      const response = await fetch(`${cfg.SUPABASE_URL}/storage/v1/object/${cfg.STORAGE_BUCKET}/${path}`, {
-        headers: await authenticatedHeaders()
-      });
-      if (!response.ok) throw new Error('Could not download this file. Check Storage policies.');
-      activeBlobUrl = URL.createObjectURL(await response.blob());
-      return activeBlobUrl;
+      return createSignedFileUrl(job.storagePath);
     }
     return job.fileUrl || '';
   }

@@ -15,7 +15,7 @@
   }
 
   const cfg = {
-    SHOP_ID: params.get('shop') || overrideCfg.SHOP_ID || baseCfg.SHOP_ID || 'SHOP-01',
+    SHOP_ID: params.get('shop') || '',
     SHOP_NAME: overrideCfg.SHOP_NAME || baseCfg.SHOP_NAME || 'Smart Xerox & Print',
     SUPABASE_URL: (overrideCfg.SUPABASE_URL || baseCfg.SUPABASE_URL || '').replace(/\/+$/, ''),
     SUPABASE_ANON_KEY: overrideCfg.SUPABASE_ANON_KEY || baseCfg.SUPABASE_ANON_KEY || '',
@@ -49,7 +49,7 @@
   const printCustomerQrBtn = document.getElementById('printCustomerQrBtn');
   const printArea = document.getElementById('printArea');
 
-  shopTitleText.textContent = cfg.SHOP_NAME;
+  shopTitleText.textContent = 'Checking shop...';
 
   function escapeHtml(str) {
     return String(str)
@@ -65,6 +65,44 @@
       headers.Authorization = `Bearer ${key}`;
     }
     return headers;
+  }
+
+  async function validateShop() {
+    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY || !cfg.SHOP_ID) {
+      blockShop('Invalid or missing shop link. Ask the shop for a valid QR code.');
+      return false;
+    }
+
+    try {
+      const response = await fetch(
+        `${cfg.SUPABASE_URL}/rest/v1/print_public_shops?id=eq.${encodeURIComponent(cfg.SHOP_ID)}&select=id,name,is_active`,
+        { headers: buildSupabaseHeaders(cfg.SUPABASE_ANON_KEY), cache: 'no-store' }
+      );
+      if (!response.ok) throw new Error('Could not validate this shop link.');
+      const shops = await response.json();
+      const shop = Array.isArray(shops) ? shops.find((item) => item.id === cfg.SHOP_ID) : null;
+      if (!shop || shop.is_active !== true) {
+        blockShop('This shop is invalid or temporarily disabled.');
+        return false;
+      }
+
+      cfg.SHOP_NAME = shop.name;
+      shopTitleText.textContent = cfg.SHOP_NAME;
+      uploadFormView.hidden = false;
+      sendToPrintBtn.disabled = true;
+      return true;
+    } catch (error) {
+      blockShop(error.message || 'Could not validate this shop link.');
+      return false;
+    }
+  }
+
+  function blockShop(message) {
+    shopTitleText.textContent = 'Shop unavailable';
+    uploadFormView.hidden = true;
+    uploadSuccessView.hidden = true;
+    uploadErrorText.textContent = message;
+    sendToPrintBtn.disabled = true;
   }
 
   function initCustomerQr() {
@@ -159,8 +197,6 @@
       throw new Error(`Storage upload failed: ${errText}`);
     }
 
-    const publicFileUrl = `${cfg.SUPABASE_URL}/storage/v1/object/public/${cfg.STORAGE_BUCKET}/${objectPath}`;
-
     const row = {
       id: jobId,
       shop_id: cfg.SHOP_ID,
@@ -169,7 +205,7 @@
       file_size: pendingFile.size,
       color_mode: colorMode,
       copies,
-      file_url: publicFileUrl,
+      file_url: '',
       storage_path: `${cfg.SHOP_ID}/${jobId}-${safeName}`,
       status: 'pending'
     };
@@ -346,5 +382,8 @@
     window.print();
   });
 
-  initCustomerQr();
+  (async () => {
+    const validShop = await validateShop();
+    if (validShop) initCustomerQr();
+  })();
 })();

@@ -84,26 +84,20 @@
     });
     if (!userResponse.ok) throw new Error('Could not verify the signed-in Supabase user.');
     const user = await userResponse.json();
-    const ownerResponse = await fetch(
-      `${cfg.SUPABASE_URL}/rest/v1/print_shop_owners?user_id=eq.${encodeURIComponent(user.id)}&select=user_id`,
+    const superAdminResponse = await fetch(
+      `${cfg.SUPABASE_URL}/rest/v1/super_admins?user_id=eq.${encodeURIComponent(user.id)}&select=user_id`,
       { headers: await authHeaders(), cache: 'no-store' }
     );
-    if (!ownerResponse.ok) {
-      const ownerError = await ownerResponse.text();
-      if (ownerResponse.status === 404 || ownerError.includes('PGRST205')) {
-        throw new Error('Multi-shop tables are missing. Run the Shop Management SQL setup first.');
-      }
-      throw new Error(`Could not check owner access: ${ownerError || ownerResponse.status}`);
-    }
-    const owners = await ownerResponse.json();
-    if (!Array.isArray(owners) || owners.length === 0) {
-      throw new Error('This account is not a shop owner. Sign in with the owner account.');
+    if (!superAdminResponse.ok) throw new Error('Could not verify super-admin access.');
+    const superAdmins = await superAdminResponse.json();
+    if (!Array.isArray(superAdmins) || superAdmins.length === 0) {
+      throw new Error('This account is not a super admin.');
     }
   }
 
   async function loadShops() {
     const response = await fetch(
-      `${cfg.SUPABASE_URL}/rest/v1/print_shops?select=id,name,admin_user_id&order=id.asc`,
+      `${cfg.SUPABASE_URL}/rest/v1/print_shops?select=id,name,owner_id,is_active&order=id.asc`,
       { headers: await authHeaders(), cache: 'no-store' }
     );
     if (!response.ok) throw new Error('Could not load shops. Check the multi-shop SQL policies.');
@@ -265,7 +259,7 @@
           'Content-Type': 'application/json',
           Prefer: 'return=minimal'
         }),
-        body: JSON.stringify({ id: shopId, name: shopName, admin_user_id: adminUid })
+        body: JSON.stringify({ id: shopId, name: shopName, owner_id: adminUid, is_active: true })
       });
       if (!response.ok) {
         const detail = await response.text();

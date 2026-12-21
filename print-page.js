@@ -101,30 +101,23 @@
     if (!userResponse.ok) throw new Error('Could not verify the admin account.');
     const user = await userResponse.json();
 
-    const ownerResponse = await fetch(
-      `${cfg.SUPABASE_URL}/rest/v1/print_shop_owners?user_id=eq.${encodeURIComponent(user.id)}&select=user_id`,
-      { headers: await authHeaders(), cache: 'no-store' }
-    );
-    if (!ownerResponse.ok) {
-      const ownerError = await ownerResponse.text();
-      if (ownerResponse.status === 404 || ownerError.includes('PGRST205')) {
-        throw new Error('Multi-shop tables are missing. Run the Shop Management SQL setup first.');
-      }
-    }
-    const owners = ownerResponse.ok ? await ownerResponse.json() : [];
-
     const shopsResponse = await fetch(
-      `${cfg.SUPABASE_URL}/rest/v1/print_shops?select=id,name,admin_user_id&order=id.asc`,
+      `${cfg.SUPABASE_URL}/rest/v1/print_shops?select=id,name,owner_id,is_active&order=id.asc`,
       { headers: await authHeaders(), cache: 'no-store' }
     );
     if (!shopsResponse.ok) throw new Error('Could not load assigned shops.');
     const shops = await shopsResponse.json();
     if (!Array.isArray(shops)) throw new Error('The shops response was invalid.');
 
-    const isOwner = Array.isArray(owners) && owners.length > 0;
-    const assigned = isOwner
+    const isSuperAdminResponse = await fetch(
+      `${cfg.SUPABASE_URL}/rest/v1/super_admins?user_id=eq.${encodeURIComponent(user.id)}&select=user_id`,
+      { headers: await authHeaders(), cache: 'no-store' }
+    );
+    const superAdmins = isSuperAdminResponse.ok ? await isSuperAdminResponse.json() : [];
+    const isSuperAdmin = Array.isArray(superAdmins) && superAdmins.length > 0;
+    const assigned = isSuperAdmin
       ? shops
-      : shops.filter((shop) => shop.admin_user_id === user.id);
+      : shops.filter((shop) => shop.owner_id === user.id);
 
     activeShop = requestedShopId
       ? assigned.find((shop) => shop.id === requestedShopId) || null
@@ -172,13 +165,18 @@
   }
 
   async function downloadJob(job) {
-    const path = String(job.storage_path || '').split('/').map(encodeURIComponent).join('/');
+    const path = String(job.storage_path || '');
     if (!path) throw new Error('This job has no storage path.');
-    const response = await fetch(`${cfg.SUPABASE_URL}/storage/v1/object/${cfg.STORAGE_BUCKET}/${path}`, {
-      headers: await authHeaders()
+    const response = await fetch(`${cfg.SUPABASE_URL}/storage/v1/object/sign/${cfg.STORAGE_BUCKET}`, {
+      method: 'POST',
+      headers: await authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ expiresIn: 3600, path })
     });
-    if (!response.ok) throw new Error('Could not download the file.');
-    return URL.createObjectURL(await response.blob());
+    if (!response.ok) throw new Error('Could not create a signed file URL.');
+    const result = await response.json();
+    const signedPath = result.signedURL || result.signedUrl;
+    if (!signedPath) throw new Error('Supabase did not return a signed file URL.');
+    return `${cfg.SUPABASE_URL}${signedPath.startsWith('/') ? '' : '/'}${signedPath}`;
   }
 
   async function printJob(job) {
